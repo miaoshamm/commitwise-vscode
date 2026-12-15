@@ -1,8 +1,8 @@
 {
   "name": "commitwise",
   "displayName": "CommitWise",
-  "description": "读取 Git 暂存区 diff，用你自己的大模型（DeepSeek / OpenAI / Claude / Ollama）生成规范 commit 信息，并顺带做代码审查、把问题标到具体行。密钥本地加密存储，绝不自动提交。",
-  "version": "0.5.2",
+  "description": "用自己的 AI 模型生成 Git 分支名、提交信息和代码审查建议。可搜索远端分支，从最新提交创建并切换本地分支。密钥本地加密存储，不自动提交或推送。",
+  "version": "0.6.0",
   "publisher": "miaosha-ikio",
   "license": "MIT",
   "repository": {
@@ -23,6 +23,7 @@
   ],
   "keywords": [
     "git",
+    "branch",
     "commit",
     "commit message",
     "commitlint",
@@ -75,6 +76,12 @@
       }
     ],
     "commands": [
+      {
+        "command": "commitCraft.generateBranchName",
+        "title": "生成分支名称",
+        "category": "CommitCraft",
+        "icon": "$(git-branch)"
+      },
       {
         "command": "commitCraft.generateCommitMessage",
         "title": "生成提交信息",
@@ -210,6 +217,16 @@
     ],
     "menus": {
       "scm/title": [
+        {
+          "command": "commitCraft.generateBranchName",
+          "group": "navigation@0",
+          "when": "scmProvider == git"
+        },
+        {
+          "command": "commitCraft.generateBranchName",
+          "group": "commitCraft@1",
+          "when": "scmProvider == git"
+        },
         {
           "command": "commitCraft.generateCommitMessage",
           "group": "navigation@1",

@@ -24,7 +24,7 @@ export interface GitExecResult {
 }
 
 export interface GitRunner {
-  exec(args: string[], cwd: string): Promise<GitExecResult>;
+  exec(args: string[], cwd: string, signal?: AbortSignal): Promise<GitExecResult>;
 }
 
 const MAX_BUFFER = 128 * 1024 * 1024;
@@ -35,13 +35,14 @@ const TIMEOUT_MS = 30000;
  * 内置 Git 扩展的 diff API 无法保证与命令行一致的补丁形态。
  */
 export class NodeGitRunner implements GitRunner {
-  exec(args: string[], cwd: string): Promise<GitExecResult> {
+  exec(args: string[], cwd: string, signal?: AbortSignal): Promise<GitExecResult> {
     return new Promise((resolve, reject) => {
       execFile(
         'git',
         ['--no-pager', ...args],
         {
           cwd,
+          signal,
           maxBuffer: MAX_BUFFER,
           timeout: TIMEOUT_MS,
           windowsHide: true,

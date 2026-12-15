@@ -5,6 +5,7 @@ import { PROVIDER_LABELS, PROVIDER_IDS, ProviderId } from '../infra/config/provi
 import { GitError, GitUnavailableError } from '../infra/git/gitRunner';
 import { pickRepository } from '../infra/git/repoLocator';
 import { generateCommitMessage } from '../app/generateCommit';
+import { generateBranchName } from '../app/generateBranchName';
 import { reviewStagedChanges } from '../app/reviewStaged';
 import { AppDeps } from '../app/context';
 import { pingModel } from '../infra/ai/callModel';
@@ -206,6 +207,7 @@ export function registerCommands(context: vscode.ExtensionContext, deps: AppDeps
   };
 
   // 生成
+  register('commitCraft.generateBranchName', (scm?: vscode.SourceControl) => generateBranchName(deps, scm?.rootUri));
   register('commitCraft.generateCommitMessage', () => generateCommitMessage(deps));
   register('commitCraft.generateWithTemplate', async () => {
     const id = await pickCommitTemplate(deps);

@@ -77,7 +77,38 @@ export async function prepareStagedContext(deps: AppDeps): Promise<StagedContext
     return undefined;
   }
 
-  const loaded = await loadConfig(deps.secrets, vscode.Uri.file(repo.root));
+  const config = await loadModelConfig(deps, repo.root);
+  if (!config) return undefined;
+
+  const prepared = prepareDiff(snapshot.files, {
+    excludeGlobs: config.diff.excludeGlobs,
+    maxFileChars: config.diff.maxFileChars,
+    maxTotalChars: config.diff.maxTotalChars,
+    redactSecrets: config.diff.redactSecrets,
+  });
+
+  deps.logger.info(
+    `暂存区：${snapshot.files.length} 个文件，补丁 ${snapshot.rawPatchChars} 字符 → 发送 ${prepared.chars} 字符` +
+      (prepared.skipped.length > 0 ? `，跳过 ${prepared.skipped.length} 个：${prepared.skipped.map((s) => s.path).join(', ')}` : ''),
+  );
+  if (prepared.redactionHits > 0) {
+    deps.logger.warn(`已脱敏 ${prepared.redactionHits} 处疑似密钥（${prepared.redactionRules.join(', ')}）`);
+  }
+
+  if (!prepared.patch.trim()) {
+    deps.statusBar.idle();
+    void vscode.window.showWarningMessage(
+      '暂存区中的变更全部被排除规则过滤掉了（例如只有 lockfile 或构建产物）。请在设置中调整 commitCraft.diff.excludeGlobs。',
+    );
+    return undefined;
+  }
+
+  return { repo, snapshot, config, prepared };
+}
+
+/** 仅校验模型和密钥，分支命名不依赖暂存区。 */
+export async function loadModelConfig(deps: AppDeps, root: string): Promise<ResolvedConfig | undefined> {
+  const loaded = await loadConfig(deps.secrets, vscode.Uri.file(root));
   deps.logger.debug(`配置校验：${loaded.validation.errors.length} 错误，${loaded.validation.warnings.length} 警告`);
 
   if (loaded.validation.errors.length > 0 || !loaded.config) {
@@ -132,31 +163,7 @@ export async function prepareStagedContext(deps: AppDeps): Promise<StagedContext
       deps.logger.warn(w);
     }
   }
-
-  const prepared = prepareDiff(snapshot.files, {
-    excludeGlobs: config.diff.excludeGlobs,
-    maxFileChars: config.diff.maxFileChars,
-    maxTotalChars: config.diff.maxTotalChars,
-    redactSecrets: config.diff.redactSecrets,
-  });
-
-  deps.logger.info(
-    `暂存区：${snapshot.files.length} 个文件，补丁 ${snapshot.rawPatchChars} 字符 → 发送 ${prepared.chars} 字符` +
-      (prepared.skipped.length > 0 ? `，跳过 ${prepared.skipped.length} 个：${prepared.skipped.map((s) => s.path).join(', ')}` : ''),
-  );
-  if (prepared.redactionHits > 0) {
-    deps.logger.warn(`已脱敏 ${prepared.redactionHits} 处疑似密钥（${prepared.redactionRules.join(', ')}）`);
-  }
-
-  if (!prepared.patch.trim()) {
-    deps.statusBar.idle();
-    void vscode.window.showWarningMessage(
-      '暂存区中的变更全部被排除规则过滤掉了（例如只有 lockfile 或构建产物）。请在设置中调整 commitCraft.diff.excludeGlobs。',
-    );
-    return undefined;
-  }
-
-  return { repo, snapshot, config, prepared };
+  return config;
 }
 
 export function handleError(deps: AppDeps, err: unknown): void {

@@ -1,10 +1,11 @@
-# CommitCraft
+# CommitWise
 
 > 官网：<https://commitwise.aikio.blog/> · [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=miaosha-ikio.commitwise) · [Open VSX](https://open-vsx.org/extension/miaosha-ikio/commitwise) · [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/35543-commitwise)
 
-读取 **Git 暂存区**的变更，用你自己配置的大模型生成规范的 commit message，并对暂存区代码做一次提交前审查。
+在 VS Code 中用自己的大模型生成分支名称、编写提交信息和审查代码。命令面板中的分类沿用 **CommitCraft**。
 
-- 只看暂存区：`git add` 了什么就分析什么，不读未暂存改动
+- 开发前可从当前提交或远端分支创建开发分支，无需先改动文件
+- 提交信息和代码审查只分析 Git 暂存区
 - 不锁厂商：OpenAI 兼容接口 / Anthropic / Azure OpenAI / 本地 Ollama
 - 密钥不外泄：存进 VSCode 加密凭据库，不写 `settings.json`，不随 Settings Sync 同步
 - 模型自动发现：内置 8 个服务商入口，选完自动 `GET /models` 拉可用模型，不用手查名字
@@ -27,10 +28,22 @@
 
 1. 安装扩展后打开任意 Git 仓库。
 2. `Ctrl+Shift+P` → **CommitCraft: 快速配置模型**，四步走完：选服务商（DeepSeek / OpenAI / 通义 / Kimi / 智谱 / Ollama / Claude / Azure）→ 填密钥 → 自动获取模型列表 → 选默认模型。
-3. `git add` 要提交的文件，按 `Ctrl+Alt+G`（macOS `Cmd+Alt+G`）生成提交信息。
-4. 按 `Ctrl+Alt+R` 审查暂存区代码，结果会出现在左侧 CommitCraft 图标下的「审查问题」里。
+3. 开发前运行 **CommitCraft: 生成分支名称**，选择创建基准并输入需求。
+4. `git add` 要提交的文件，按 `Ctrl+Alt+G`（macOS `Cmd+Alt+G`）生成提交信息。
+5. 按 `Ctrl+Alt+R` 审查暂存区代码，结果会出现在左侧 CommitCraft 图标下的「审查问题」里。
 
 > 没配模型也能先跑：`commitCraft.model` 留空时会自动使用该服务商的推荐默认模型，并在执行时提示你用的是哪一个。
+
+## 生成分支名称
+
+1. 点击源代码管理标题栏的分支图标或从更多操作中选择「生成分支名称」。工作区包含多个仓库时，在命令面板运行命令可选择目标仓库。
+2. 默认基于当前提交。要从远端开始，选择「创建自」，输入 `dev`、`origin/` 或日期编号，选中例如 `origin/develop`。刷新会保留搜索词，Esc 保留原基准。
+3. 选择「自动识别」或指定类型，输入「修复登录页面验证码错误」。插件按生成时的本地日期自动添加 `MMDD`，例如 12 月 12 日生成 `fix/1212-login-captcha`，1 月 5 日则是 `fix/0105-login-captcha`。描述使用 1～4 个小写英文单词，以连字符连接。
+4. 预览时可以编辑、重新生成或更改创建基准。复制只写剪贴板。点击「创建并切换」后才会创建本地分支，使用支持 `git switch` 的 Git。不会覆盖同名分支、自动储藏、提交或推送。
+
+普通类型支持 `feat`、`fix`、`bugfix`、`hotfix`、`refactor`、`docs`、`test`、`chore`、`perf`。选择 `release` 后直接输入 `1.2.0` 或 `v1.2.0`，本地生成 `release/v1.2.0`，无需日期编号或模型。
+
+打开「创建自」或刷新时，Git 使用已有凭据查询各远端。搜索仅在本地过滤。创建前仅获取选定远端分支的最新提交，直接从该提交创建，不更新同名本地分支，也不将基准设为新分支的上游。获取失败时不会用旧提交代替。
 
 ## 设置页面
 
@@ -75,6 +88,7 @@
 
 | 命令 | 快捷键 | 说明 |
 | --- | --- | --- |
+| CommitCraft: 生成分支名称 | — | 从需求生成名称，可复制或从选定基准创建并切换分支 |
 | CommitCraft: 生成提交信息 | `Ctrl+Alt+G` | 用默认模板生成并写入 SCM 输入框 |
 | CommitCraft: 用指定模板生成提交信息 | — | 临时换一套模板 |
 | CommitCraft: 审查暂存区代码 | `Ctrl+Alt+R` | 输出问题清单 + 报告 + 编辑器标注 |
@@ -193,7 +207,8 @@
 ## 隐私与安全
 
 - 只有你主动执行命令时才会发起网络请求，扩展不做任何后台轮询。
-- 发送内容 = 暂存区 diff + 文件清单 + 分支名 + 最近几条提交标题。你的仓库地址、文件路径以外的信息不会外发。
+- 提交信息和审查会按模板发送暂存区 diff、文件清单、分支名和最近几条提交标题。
+- 分支命名使用功能描述、类型、仓库名、当前分支、最多 20 个模块目录名和技术栈标识，沿用文件排除与脱敏配置。日期编号由插件在本地拼接。不会向模型发送源码、差异、历史提交、仓库地址或远端分支列表。
 - 密钥存于 `context.secrets`（系统凭据管理），**不写入任何设置文件**，也不进 Settings Sync。
 - 默认开启脱敏：`sk-*`、AWS key、GitHub token、JWT、`Bearer`、私钥块、`password = "…"` 一类赋值会在发送前替换为 `***REDACTED***`。
 - 日志对 `Authorization` / `api-key` / `x-api-key` 做硬屏蔽。
@@ -202,7 +217,7 @@
 
 ## 已知限制
 
-- 只处理暂存区，未暂存改动不会进入上下文（这是刻意设计）。
+- 提交信息和审查只处理暂存区，未暂存改动不会进入上下文。
 - 二进制文件、lockfile、构建产物默认不发送内容，只列文件名。
 - 超大变更按文件丢弃 + 单文件截断，报告里会明确提示，此时生成质量可能下降。
 - 审查结果依赖模型能力，行号越界的条目会被降级为文件级而不是硬标一行。
